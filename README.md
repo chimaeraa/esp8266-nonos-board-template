@@ -1,39 +1,41 @@
-# ESP8266 NonOS Starter Template
+# ESP8266 NonOS Starter
 
-A minimal starting point for firmware projects using the Espressif ESP8266 NonOS SDK and Xtensa LX106 GCC toolchain. This starter does not contain heater control or assume a particular sensor/driver circuit.
+A minimal ESP8266 NonOS firmware that prints one message. It targets a 4 MB ESP8266 using flash map 6. Check your board's flash size before using it.
 
-## Before using
+## Set up and build
 
-1. Identify the exact ESP8266 board/module and its flash size.
-2. Read its schematic/datasheet and verify pin functions, boot-strapping pins, ADC input range, and external wiring.
-3. Check `Makefile` and the partition table in `user/user_main.c`. They currently assume a 4 MB device and SDK flash map 6 with two OTA slots.
-4. Update this README and the firmware configuration to describe your actual hardware. Never assume every ESP8266 board has the same A0 divider or flash layout.
-5. Keep credentials and machine-specific paths out of Git.
-
-## Build
-
-Install the ESP8266 NonOS SDK, Xtensa LX106 toolchain, GNU Make, Python 3, and `esptool`. Make sure `xtensa-lx106-elf-gcc` is on `PATH`, then run:
-
-```sh
-make SDK_BASE=/path/to/ESP8266_NONOS_SDK
-```
-
-For a fresh clone, copy `Makefile.local.example` to `Makefile.local` and edit the paths for your computer:
+Install the ESP8266 NonOS SDK, Xtensa LX106 GCC, GNU Make, Python 3, and esptool. Copy `Makefile.local.example` to `Makefile.local`, then set the SDK, compiler-prefix, and Python paths. `Makefile.local` is ignored by Git.
 
 ```sh
 cp Makefile.local.example Makefile.local
+make
 ```
 
-Set `SDK_BASE` to the ESP8266 **NonOS** SDK and `XTENSA` to the matching NonOS compiler prefix (the path before `gcc`, ending in `xtensa-lx106-elf-`). Do not mix in the ESP8266 RTOS SDK or its toolchain. `Makefile.local` is ignored by Git, so personal paths are not published.
+Run Make from Git Bash/MSYS on Windows. The image is generated with the SDK's `gen_appbin.py` as a `user1` image.
+The old SDK script may print `SyntaxWarning` messages; these alone do not mean the build failed.
 
-The Windows Makefile workflow expects Git Bash/MSYS. Override the SDK path, serial port, and baud rate for your machine:
+## Flash after a full erase
+
+The flash map and table must stay together:
+
+| Image/data | Address |
+| --- | --- |
+| `boot_v1.7.bin` | `0x00000` |
+| `user1` application | `0x001000` |
+| `blank.bin` | `0x0FE000` |
+| `esp_init_data_default_v08.bin` | `0x3FC000` |
+| `blank.bin` | `0x3FE000` |
+| `user2` OTA slot (reserved) | `0x101000` |
 
 ```sh
-make flash SDK_BASE=/d/esp/ESP8266_NONOS_SDK ESPPORT=COM5 ESPBAUD=460800
+make erase_flash ESPPORT=COM5
+make flash ESPPORT=COM5
 ```
 
-**Review all flash addresses and partition settings before flashing.** The flash target writes SDK boot/init data as well as the application image. A wrong map or SDK can make the board fail to boot.
+`erase_flash` erases the whole chip. `flash` rebuilds and writes the bootloader, application, SDK init data, and blank sectors.
 
-## Start developing
+## Serial startup
 
-`user/user_main.c` registers the configured OTA partition table and prints a startup message from `user_init()`. Add application logic there or split it into new files under `user/`. Keep hardware-specific assumptions documented here and test output pins with attached loads disconnected.
+The application message is sent at 115200 baud. ROM boot text uses 74880 baud. Some serial monitors toggle DTR/RTS when opened and can put the ESP8266 into UART download mode; disable auto-reset or DTR/RTS if that happens. A `boot mode:(1,...)` message means the app did not start.
+
+Use GitHub's **Use this template** button to create a project from this repository.

@@ -1,20 +1,21 @@
-# ESP8266 NonOS SDK starter project.
 TARGET = esp8266_starter
 -include Makefile.local
+
 SDK_BASE ?= $(HOME)/ESP8266_NONOS_SDK
+XTENSA ?= xtensa-lx106-elf-
+PYTHON ?= python3
 ESPPORT ?= COM5
-ESPBAUD ?= 460800
+ESPBAUD ?= 921600
 FLASH_SIZE_MAP ?= 6
 FLASH_SIZE ?= 4MB-c1
-PYTHON ?= python
-XTENSA ?= xtensa-lx106-elf-
 
 ifneq ($(FLASH_SIZE_MAP),6)
-$(error This starter assumes the 4MB map-6 OTA layout; update the partition table before changing it)
+$(error This template requires the 4 MB map-6 OTA layout)
 endif
 
 CC = $(XTENSA)gcc
 LD = $(XTENSA)gcc
+OBJCOPY = $(XTENSA)objcopy
 CFLAGS = -mlongcalls -mtext-section-literals -Os -Wall -Werror \
 	-Wno-unused-function -Wno-unused-variable -DICACHE_FLASH
 INCLUDES = -I$(SDK_BASE)/include -I$(SDK_BASE)/include/json -Iuser
@@ -35,11 +36,16 @@ APP_BIN = $(BIN_DIR)/$(TARGET).bin
 
 all: $(APP_BIN)
 
-$(APP_BIN): $(TARGET).out
-	@mkdir -p $(BIN_DIR)
-	$(PYTHON) -m esptool --chip esp8266 elf2image --version 2 \
-		--flash-mode qio --flash-freq 40m --flash-size $(FLASH_SIZE) \
-		--output $@ $<
+$(APP_BIN): $(TARGET).out tools/gen_appbin_compat.py $(SDK_BASE)/tools/gen_appbin.py
+	@mkdir -p $(BUILD_DIR) $(BIN_DIR)
+	cd $(BUILD_DIR) && \
+		$(OBJCOPY) --only-section .text -O binary ../$(TARGET).out eagle.app.v6.text.bin && \
+		$(OBJCOPY) --only-section .data -O binary ../$(TARGET).out eagle.app.v6.data.bin && \
+		$(OBJCOPY) --only-section .rodata -O binary ../$(TARGET).out eagle.app.v6.rodata.bin && \
+		$(OBJCOPY) --only-section .irom0.text -O binary ../$(TARGET).out eagle.app.v6.irom0text.bin && \
+		PATH="$(dir $(XTENSA)):$$PATH" COMPILE=gcc $(PYTHON) ../tools/gen_appbin_compat.py \
+			$(SDK_BASE)/tools/gen_appbin.py ../$(TARGET).out 2 0 0 $(FLASH_SIZE_MAP) 1 && \
+		cp eagle.app.flash.bin ../$(APP_BIN)
 
 $(TARGET).out: $(OBJECTS) $(LD_SCRIPT)
 	$(LD) $(OBJECTS) $(LDFLAGS) -o $@
@@ -58,6 +64,7 @@ flash: all
 	$(PYTHON) -m esptool --chip esp8266 --port $(ESPPORT) --baud $(ESPBAUD) \
 		write-flash --flash-mode qio --flash-freq 40m --flash-size $(FLASH_SIZE) \
 		0x00000 $(SDK_BASE)/bin/boot_v1.7.bin \
+		0x001000 $(APP_BIN) \
+		0x0FE000 $(SDK_BASE)/bin/blank.bin \
 		0x3FC000 $(SDK_BASE)/bin/esp_init_data_default_v08.bin \
-		0x101000 $(APP_BIN) \
 		0x3FE000 $(SDK_BASE)/bin/blank.bin

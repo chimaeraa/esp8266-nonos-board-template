@@ -1,7 +1,7 @@
-Read `README.md` before changing firmware. This is an ESP8266 NonOS SDK project, not an ESP-IDF project.
+Read `README.md` before changing firmware.
 
-- Do not assume board model, pinout, ADC scaling, flash size, partition layout, or peripheral wiring. Ask for the exact board and circuit details if they are missing.
-- Update the hardware documentation whenever firmware-specific hardware assumptions change.
-- Never add real Wi-Fi credentials, serial identifiers, or machine-specific toolchain paths to tracked files.
-- Preserve the ESP8266 NonOS build and test output pins with attached loads disconnected.
-- Build with the repository Makefile when the SDK/toolchain are available, and report when they are not.
+- This is ESP8266 NonOS, not ESP-IDF or ESP8266 RTOS.
+- Confirm board and flash details before changing pins or partitions.
+- Keep user1 at `0x1000` and preserve the map-6 layout unless the hardware changes.
+- Keep credentials and machine-specific paths out of Git.
+- Build with `make`; never claim a hardware test unless it was performed.
